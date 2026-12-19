@@ -12,7 +12,7 @@
   "dependencies": {
     "@google-cloud/storage": "^7.21.0",
     "@trpc/server": "^11.6.0",
-    "@workspace/db": "*",
+    "@workspace/db": "workspace:*",
     "bcryptjs": "^3.0.2",
     "cookie": "^1.0.2",
     "cookie-parser": "^1.4.7",

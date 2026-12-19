@@ -3,12 +3,6 @@
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "workspaces": [
-    "artifacts/hussinarti",
-    "artifacts/api-server",
-    "lib/db",
-    "lib/object-storage-web"
-  ],
   "scripts": {
     "build:frontend": "npm run build --workspace=@workspace/hussinarti",
     "build:server": "npm run build --workspace=@workspace/api-server",
