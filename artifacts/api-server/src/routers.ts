@@ -38,7 +38,7 @@ import {
 } from "./db.js";
 import { TRPCError } from "@trpc/server";
 import { db, users, books, assignments, assignmentSubmissions, parentStudentLinks } from "@workspace/db";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { hashPassword, verifyPassword, createSessionToken } from "./auth.js";
 import { randomUUID } from "crypto";
 
@@ -69,7 +69,11 @@ const teacherOrAdminProcedure = protectedProcedure.use(async ({ ctx, next }) => 
 
 export const appRouter = router({
   auth: router({
-    me: publicProcedure.query((opts) => opts.ctx.user),
+    me: publicProcedure.query((opts) => {
+      if (!opts.ctx.user) return null;
+      const { password: _, ...safeUser } = opts.ctx.user;
+      return safeUser;
+    }),
 
     register: publicProcedure
       .input(
@@ -117,12 +121,14 @@ export const appRouter = router({
     login: publicProcedure
       .input(
         z.object({
-          identifier: z.string().trim().min(1, "أدخل المعرّف (ID)"),
+          identifier: z.string().trim().min(1, "أدخل المعرّف (ID) أو البريد الإلكتروني"),
           password: z.string().min(1),
         }),
       )
       .mutation(async ({ input, ctx }) => {
-        const parsedId = /^\d+$/.test(input.identifier) ? Number(input.identifier) : null;
+        const identifier = input.identifier.trim();
+        const normalizedEmail = identifier.toLowerCase();
+        const parsedId = /^\d+$/.test(identifier) ? Number(identifier) : null;
         const numericId = parsedId !== null && Number.isSafeInteger(parsedId) && parsedId > 0 && parsedId <= 2147483647
           ? parsedId
           : null;
@@ -131,8 +137,15 @@ export const appRouter = router({
           .from(users)
           .where(
             numericId !== null
-              ? or(eq(users.id, numericId), eq(users.studentNumber, input.identifier))
-              : eq(users.studentNumber, input.identifier),
+              ? or(
+                  eq(users.id, numericId),
+                  eq(users.studentNumber, identifier),
+                  sql`lower(${users.email}) = ${normalizedEmail}`,
+                )
+              : or(
+                  eq(users.studentNumber, identifier),
+                  sql`lower(${users.email}) = ${normalizedEmail}`,
+                ),
           )
           .limit(1);
 

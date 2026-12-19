@@ -12,12 +12,15 @@ const roles: { value: Role; label: string; desc: string; icon: typeof Graduation
 
 export default function RoleSelection() {
   const { user } = useAuth({ redirectOnUnauthenticated: true });
+  const utils = trpc.useUtils();
   const [, setLocation] = useLocation();
   const [setupRole, setSetupRole] = useState<Role | null>(null);
   const [schoolSection, setSchoolSection] = useState<"primary" | "middle">("primary");
   const [classLevel, setClassLevel] = useState(1);
   const updateRole = trpc.auth.updateUserRole.useMutation({
     onSuccess: (updated) => {
+      utils.auth.me.setData(undefined, updated);
+      void utils.auth.me.invalidate();
       if (updated.role === "teacher") setLocation("/dashboard/teacher");
       else setLocation("/dashboard/student");
     },

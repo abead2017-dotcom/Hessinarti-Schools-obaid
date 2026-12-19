@@ -9,6 +9,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 
 export default function Register() {
   const { user, loading } = useAuth();
+  const utils = trpc.useUtils();
   const [, setLocation] = useLocation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -19,6 +20,8 @@ export default function Register() {
 
   const registerMutation = trpc.auth.register.useMutation({
     onSuccess: (user) => {
+      utils.auth.me.setData(undefined, user);
+      void utils.auth.me.invalidate();
       if (user.role === "admin") setLocation("/dashboard/admin");
       else setLocation("/role-selection");
     },

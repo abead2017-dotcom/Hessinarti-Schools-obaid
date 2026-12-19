@@ -82,16 +82,16 @@ export default function LoginScreen() {
           <View style={styles.formHeading}>
             <AppText style={styles.formTitle}>تسجيل الدخول</AppText>
             <AppText muted style={styles.formIntro}>
-              استخدم المعرّف وكلمة المرور الخاصة بحسابك المدرسي
+              استخدم البريد الإلكتروني أو المعرّف أو الرقم الدراسي وكلمة المرور
             </AppText>
           </View>
 
           <View style={styles.fieldGroup}>
-            <AppText style={styles.fieldLabel}>المعرّف المدرسي</AppText>
+            <AppText style={styles.fieldLabel}>المعرّف أو البريد الإلكتروني</AppText>
             <View style={[styles.inputShell, { borderColor: colors.border, backgroundColor: colors.background }]}>
               <Feather name="user" size={18} color={colors.mutedForeground} />
               <TextInput
-                accessibilityLabel="المعرّف المدرسي"
+                accessibilityLabel="المعرّف أو البريد الإلكتروني"
                 autoCapitalize="none"
                 autoComplete="username"
                 autoCorrect={false}
@@ -99,7 +99,7 @@ export default function LoginScreen() {
                   setIdentifier(value);
                   login.reset();
                 }}
-                placeholder="أدخل المعرّف أو الرقم الدراسي"
+                placeholder="أدخل البريد الإلكتروني أو المعرّف أو الرقم الدراسي"
                 placeholderTextColor={colors.mutedForeground}
                 returnKeyType="next"
                 style={[styles.input, { color: colors.foreground }]}

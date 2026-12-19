@@ -120,9 +120,9 @@ router.post("/mobile/auth/login", async (req, res, next) => {
   }
 
   try {
-    const parsedId = /^\d+$/.test(parsed.data.identifier)
-      ? Number(parsed.data.identifier)
-      : null;
+    const identifier = parsed.data.identifier.trim();
+    const normalizedEmail = identifier.toLowerCase();
+    const parsedId = /^\d+$/.test(identifier) ? Number(identifier) : null;
     const numericId =
       parsedId !== null &&
       Number.isSafeInteger(parsedId) &&
@@ -138,9 +138,13 @@ router.post("/mobile/auth/login", async (req, res, next) => {
         numericId !== null
           ? or(
               eq(users.id, numericId),
-              eq(users.studentNumber, parsed.data.identifier),
+              eq(users.studentNumber, identifier),
+              sql`lower(${users.email}) = ${normalizedEmail}`,
             )
-          : eq(users.studentNumber, parsed.data.identifier),
+          : or(
+              eq(users.studentNumber, identifier),
+              sql`lower(${users.email}) = ${normalizedEmail}`,
+            ),
       )
       .limit(1);
 

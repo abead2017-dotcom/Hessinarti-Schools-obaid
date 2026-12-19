@@ -27,7 +27,11 @@ export default function Login() {
   };
 
   const loginMutation = trpc.auth.login.useMutation({
-    onSuccess: (user) => redirectByRole(user.role),
+    onSuccess: (user) => {
+      utils.auth.me.setData(undefined, user);
+      void utils.auth.me.invalidate();
+      redirectByRole(user.role);
+    },
   });
 
   // Redirect if already logged in
@@ -39,6 +43,7 @@ export default function Login() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier || !password) return;
+    setGoogleError("");
     loginMutation.mutate({ identifier, password });
   };
 
@@ -54,11 +59,22 @@ export default function Login() {
         setGoogleError(data.error || "تعذّر تسجيل الدخول بحساب Google");
         return;
       }
-      await utils.auth.me.invalidate();
-      if (data.user?.role) redirectByRole(data.user.role);
+      if (data.user) {
+        utils.auth.me.setData(undefined, data.user);
+        void utils.auth.me.invalidate();
+        redirectByRole(data.user.role);
+      }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "تعذّر تسجيل الدخول بحساب Google";
-      setGoogleError(msg);
+      const code = (err as { code?: string })?.code ?? "";
+      if (code === "auth/popup-closed-by-user") {
+        setGoogleError("تم إغلاق نافذة تسجيل الدخول قبل الإكمال");
+      } else if (code === "auth/popup-blocked") {
+        setGoogleError("المتصفح منع نافذة Google المنبثقة، اسمح بالنوافذ المنبثقة وحاول مرة أخرى");
+      } else if (code === "auth/unauthorized-domain") {
+        setGoogleError("هذا النطاق غير مضاف في قائمة النطاقات المصرح بها في Firebase Authentication");
+      } else {
+        setGoogleError(err instanceof Error ? err.message : "تعذّر تسجيل الدخول بحساب Google");
+      }
     } finally {
       setGoogleLoading(false);
     }
@@ -85,10 +101,10 @@ export default function Login() {
         <Card className="p-8 shadow-lg border-0">
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">المعرّف (ID)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">المعرّف (ID) أو البريد الإلكتروني</label>
               <Input
                 type="text"
-                placeholder="مثال: 1 أو STU-000001"
+                placeholder="مثال: 1 أو STU-000001 أو name@email.com"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 autoComplete="username"

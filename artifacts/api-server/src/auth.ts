@@ -21,7 +21,7 @@ export async function createSessionToken(userId: number, expiresInMs: number): P
   return new SignJWT({ sub: String(userId) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(Date.now() + expiresInMs)
+    .setExpirationTime(Math.floor((Date.now() + expiresInMs) / 1000))
     .sign(getSecret());
 }
 

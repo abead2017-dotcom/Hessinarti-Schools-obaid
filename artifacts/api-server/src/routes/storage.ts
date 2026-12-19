@@ -9,6 +9,7 @@ import { db, users } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { COOKIE_NAME } from "../shared/const.js";
 import { verifySessionToken } from "../auth.js";
+import { adminAuth } from "../lib/firebase-admin.js";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -21,16 +22,38 @@ const RequestUploadUrlBody = z.object({
   contentType: z.literal("application/pdf"),
 });
 
-/** Resolve the JWT session cookie to a user, returns null if unauthenticated */
+/** Resolve session cookie or Authorization Bearer token (JWT / Firebase) to a user */
 async function getUserFromReq(req: Request) {
+  let token: string | null = null;
+  let isBearer = false;
+
+  const rawCookie = req.headers["cookie"];
+  if (rawCookie) {
+    const parsed = parseCookieHeader(rawCookie as string);
+    if (parsed[COOKIE_NAME]) token = parsed[COOKIE_NAME];
+  }
+
+  if (!token) {
+    const auth = req.headers["authorization"];
+    if (typeof auth === "string" && auth.startsWith("Bearer ")) {
+      token = auth.slice(7);
+      isBearer = true;
+    }
+  }
+
+  if (!token) return null;
+
   try {
-    const raw = req.headers["cookie"];
-    if (!raw) return null;
-    const parsed = parseCookieHeader(raw as string);
-    const token = parsed[COOKIE_NAME];
-    if (!token) return null;
     const { userId } = await verifySessionToken(token);
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    return user ?? null;
+  } catch {
+    if (!isBearer) return null;
+  }
+
+  try {
+    const decoded = await adminAuth.verifyIdToken(token);
+    const [user] = await db.select().from(users).where(eq(users.firebaseUid, decoded.uid)).limit(1);
     return user ?? null;
   } catch {
     return null;

@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, users } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { adminAuth } from "../lib/firebase-admin.js";
 import { createSessionToken } from "../auth.js";
 import { getSessionCookieOptions } from "../cookies.js";
@@ -34,6 +34,26 @@ async function upsertFirebaseUser(input: {
         .where(eq(users.id, existingByUid.id))
         .returning();
       return updated ?? existingByUid;
+    }
+
+    if (input.email) {
+      const [existingByEmail] = await db
+        .select()
+        .from(users)
+        .where(sql`lower(${users.email}) = ${input.email.toLowerCase()}`)
+        .limit(1);
+      if (existingByEmail) {
+        const [linked] = await db
+          .update(users)
+          .set({
+            firebaseUid: input.uid,
+            name: existingByEmail.name ?? input.name,
+            lastSignedIn: new Date(),
+          })
+          .where(eq(users.id, existingByEmail.id))
+          .returning();
+        return linked ?? existingByEmail;
+      }
     }
 
     const [upserted] = await db
