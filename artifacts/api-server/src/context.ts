@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { parse as parseCookieHeader } from "cookie";
 import { COOKIE_NAME } from "./shared/const.js";
 import { verifySessionToken } from "./auth.js";
+import { adminAuth } from "./lib/firebase-admin.js";
 
 async function getUserFromRequest(req: CreateExpressContextOptions["req"]): Promise<User | null> {
   let token: string | null = null;
@@ -15,9 +16,13 @@ async function getUserFromRequest(req: CreateExpressContextOptions["req"]): Prom
     if (parsed[COOKIE_NAME]) token = parsed[COOKIE_NAME];
   }
 
+  let isBearer = false;
   if (!token) {
     const auth = req.headers["authorization"];
-    if (typeof auth === "string" && auth.startsWith("Bearer ")) token = auth.slice(7);
+    if (typeof auth === "string" && auth.startsWith("Bearer ")) {
+      token = auth.slice(7);
+      isBearer = true;
+    }
   }
 
   if (!token) return null;
@@ -25,6 +30,14 @@ async function getUserFromRequest(req: CreateExpressContextOptions["req"]): Prom
   try {
     const { userId } = await verifySessionToken(token);
     const result = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    return result[0] ?? null;
+  } catch {
+    if (!isBearer) return null;
+  }
+
+  try {
+    const decoded = await adminAuth.verifyIdToken(token);
+    const result = await db.select().from(users).where(eq(users.firebaseUid, decoded.uid)).limit(1);
     return result[0] ?? null;
   } catch {
     return null;

@@ -1,3 +1,5 @@
+import { randomUUID } from "crypto";
+import express from "express";
 import { Readable } from "stream";
 import { z } from "zod";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -10,6 +12,8 @@ import { verifySessionToken } from "../auth.js";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
+const hasCloudStorage = Boolean(process.env.PRIVATE_OBJECT_DIR);
+const memoryObjects = new Map<string, { buffer: Buffer; contentType: string }>();
 
 const RequestUploadUrlBody = z.object({
   name: z.string().min(1),
@@ -60,6 +64,14 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response) 
     return;
   }
 
+  if (!hasCloudStorage) {
+    const objectId = randomUUID();
+    const objectPath = `/objects/uploads/${objectId}`;
+    const uploadURL = `/api/storage/mock-upload/${objectId}`;
+    res.json({ uploadURL, objectPath });
+    return;
+  }
+
   try {
     const uploadURL = await objectStorageService.getObjectEntityUploadURL();
     const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
@@ -71,10 +83,37 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response) 
 });
 
 /**
+ * PUT /storage/mock-upload/:id
+ * In-memory fallback upload target when cloud storage is not configured.
+ */
+router.put(
+  "/storage/mock-upload/:id",
+  express.raw({ type: "application/pdf", limit: "50mb" }),
+  async (req: Request, res: Response) => {
+    const user = await getUserFromReq(req);
+    if (!user || (user.role !== "admin" && user.role !== "teacher")) {
+      res.status(403).json({ error: "ليس لديك صلاحية رفع الملفات" });
+      return;
+    }
+    const id = req.params.id;
+    const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from([]);
+    memoryObjects.set(`/objects/uploads/${id}`, {
+      buffer,
+      contentType: "application/pdf",
+    });
+    res.status(200).end();
+  },
+);
+
+/**
  * GET /storage/public-objects/*
  * Unconditionally public — used for static app assets.
  */
 router.get("/storage/public-objects/*filePath", async (req: Request, res: Response) => {
+  if (!hasCloudStorage) {
+    res.status(404).json({ error: "الملف غير موجود" });
+    return;
+  }
   try {
     const raw = req.params.filePath;
     const filePath = Array.isArray(raw) ? raw.join("/") : raw;
@@ -100,10 +139,20 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
   const user = await getUserFromReq(req);
   if (!user) { res.status(401).json({ error: "يجب تسجيل الدخول أولاً" }); return; }
 
+  const raw = req.params.path;
+  const wildcardPath = Array.isArray(raw) ? raw.join("/") : raw;
+  const objectPath = `/objects/${wildcardPath}`;
+
+  if (!hasCloudStorage) {
+    const stored = memoryObjects.get(objectPath);
+    if (!stored) { res.status(404).json({ error: "الملف غير موجود" }); return; }
+    res.setHeader("Content-Type", stored.contentType);
+    res.setHeader("Content-Length", String(stored.buffer.length));
+    res.send(stored.buffer);
+    return;
+  }
+
   try {
-    const raw = req.params.path;
-    const wildcardPath = Array.isArray(raw) ? raw.join("/") : raw;
-    const objectPath = `/objects/${wildcardPath}`;
     const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
     const response = await objectStorageService.downloadObject(objectFile);
     res.status(response.status);

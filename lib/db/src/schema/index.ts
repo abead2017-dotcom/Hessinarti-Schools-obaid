@@ -9,6 +9,7 @@ export const attendanceStatusEnum = pgEnum("attendance_status", ["present", "abs
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   openId: varchar("openId", { length: 64 }).notNull().unique(),
+  firebaseUid: text("firebaseUid").unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
   password: varchar("password", { length: 255 }),

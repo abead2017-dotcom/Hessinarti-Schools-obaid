@@ -1,4 +1,5 @@
 import { trpc } from "@/lib/trpc";
+import { logOutFirebase } from "@/lib/firebase";
 import { TRPCClientError } from "@trpc/client";
 import { useCallback, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
@@ -23,6 +24,7 @@ export function useAuth(options?: UseAuthOptions) {
 
   const logout = useCallback(async () => {
     try {
+      await logOutFirebase().catch(() => {});
       await logoutMutation.mutateAsync();
     } catch (error: unknown) {
       if (error instanceof TRPCClientError && error.data?.code === "UNAUTHORIZED") return;

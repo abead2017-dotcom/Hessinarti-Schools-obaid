@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "resolveJsonModule": true,
     "types": ["node"],
     "paths": {
       "@workspace/db": ["../../lib/db/src/index.ts"],
